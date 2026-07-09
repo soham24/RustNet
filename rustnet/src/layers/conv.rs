@@ -26,6 +26,20 @@ impl Layer for Conv2d {
             self.groups,
             in_cpg * self.groups
         );
+        if let Some(bias) = &self.bias {
+            assert_eq!(
+                bias.data.len(),
+                out_c,
+                "Conv2d: bias has {} entries but weight has {out_c} output channels",
+                bias.data.len()
+            );
+        }
+        assert_eq!(
+            out_c % self.groups,
+            0,
+            "Conv2d: output channels {out_c} not divisible by groups {}",
+            self.groups
+        );
         let out_cpg = out_c / self.groups; // output channels per group
         let oh = (h + 2 * self.padding - kh) / self.stride + 1;
         let ow = (w + 2 * self.padding - kw) / self.stride + 1;
@@ -128,5 +142,22 @@ mod tests {
         let x = Tensor::zeros(&[1, 3, 4, 4]);
         let w = Tensor::new(vec![0.0; 4], vec![1, 4, 1, 1]); // expects 4 input channels
         conv(w, None, 1, 0, 1).forward(&x);
+    }
+
+    #[test]
+    #[should_panic(expected = "Conv2d")]
+    fn panics_on_bias_length_mismatch() {
+        let x = Tensor::zeros(&[1, 1, 1, 1]);
+        let w = Tensor::new(vec![1.0], vec![1, 1, 1, 1]); // 1 output channel
+        let b = Tensor::new(vec![0.5, 0.5], vec![2]); // 2 bias entries
+        conv(w, Some(b), 1, 0, 1).forward(&x);
+    }
+
+    #[test]
+    #[should_panic(expected = "Conv2d")]
+    fn panics_on_out_channels_not_divisible_by_groups() {
+        let x = Tensor::zeros(&[1, 2, 1, 1]);
+        let w = Tensor::new(vec![0.0; 3], vec![3, 1, 1, 1]); // out_c=3, groups=2
+        conv(w, None, 1, 0, 2).forward(&x);
     }
 }
