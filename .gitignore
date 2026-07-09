@@ -1,3 +1,4 @@
 /weights/
 /rustnet/target/
 __pycache__/
+/.venv/
