@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use rustnet::loader::Weights;
+use rustnet::layers::{Conv2d, Layer};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures")
@@ -12,4 +13,32 @@ fn golden_fixture_loads() {
     assert_eq!(w.tensor("conv.input").shape, vec![1, 3, 8, 8]);
     assert_eq!(w.tensor("conv.weight").shape, vec![4, 3, 3, 3]);
     assert_eq!(w.tensor("linear.output").shape, vec![2, 5]);
+}
+
+#[test]
+fn conv2d_matches_pytorch() {
+    let w = Weights::load(&fixtures().join("golden.rustnet"));
+    let conv = Conv2d {
+        weight: w.get("conv.weight", &[4, 3, 3, 3]),
+        bias: Some(w.get("conv.bias", &[4])),
+        stride: 2,
+        padding: 1,
+        groups: 1,
+    };
+    let y = conv.forward(w.tensor("conv.input"));
+    assert!(y.max_abs_diff(w.tensor("conv.output")) < 1e-5);
+}
+
+#[test]
+fn depthwise_conv2d_matches_pytorch() {
+    let w = Weights::load(&fixtures().join("golden.rustnet"));
+    let conv = Conv2d {
+        weight: w.get("dw.weight", &[4, 1, 3, 3]),
+        bias: None,
+        stride: 1,
+        padding: 1,
+        groups: 4,
+    };
+    let y = conv.forward(w.tensor("dw.input"));
+    assert!(y.max_abs_diff(w.tensor("dw.output")) < 1e-5);
 }
