@@ -28,11 +28,23 @@ impl Weights {
     pub fn from_bytes(bytes: &[u8]) -> Weights {
         assert!(bytes.len() >= 8, "rustnet file too short");
         let header_len = u64::from_le_bytes(bytes[0..8].try_into().unwrap()) as usize;
+        assert!(
+            8 + header_len <= bytes.len(),
+            "rustnet header length {header_len} exceeds file size {}",
+            bytes.len()
+        );
         let header: HashMap<String, TensorMeta> =
             serde_json::from_slice(&bytes[8..8 + header_len]).expect("invalid rustnet JSON header");
         let data = &bytes[8 + header_len..];
         let mut tensors = HashMap::new();
         for (name, meta) in header {
+            assert!(
+                meta.offset + meta.nbytes <= data.len(),
+                "tensor '{name}': data range {}..{} exceeds data section length {}",
+                meta.offset,
+                meta.offset + meta.nbytes,
+                data.len()
+            );
             let raw = &data[meta.offset..meta.offset + meta.nbytes];
             let values: Vec<f32> = raw
                 .chunks_exact(4)
@@ -111,5 +123,29 @@ mod tests {
     #[should_panic(expected = "expected shape")]
     fn panics_on_shape_mismatch() {
         Weights::from_bytes(&tiny_file()).get("a", &[4]);
+    }
+
+    #[test]
+    #[should_panic(expected = "exceeds file size")]
+    fn panics_on_truncated_header() {
+        // Keep the 8-byte length prefix plus a few header bytes, so
+        // header_len points past the end of the file.
+        let mut bytes = tiny_file();
+        bytes.truncate(12);
+        Weights::from_bytes(&bytes);
+    }
+
+    #[test]
+    #[should_panic(expected = "tensor 'b'")]
+    fn panics_on_tensor_data_out_of_bounds() {
+        // Same layout as tiny_file() but "b" claims 999 bytes, running far
+        // past the end of the data section.
+        let header = br#"{"a":{"shape":[2,2],"offset":0,"nbytes":16},"b":{"shape":[3],"offset":16,"nbytes":999}}"#;
+        let mut bytes = (header.len() as u64).to_le_bytes().to_vec();
+        bytes.extend_from_slice(header);
+        for v in [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0] {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        Weights::from_bytes(&bytes);
     }
 }
