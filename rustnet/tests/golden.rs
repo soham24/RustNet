@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use rustnet::loader::Weights;
-use rustnet::layers::{BatchNorm2d, Conv2d, Layer};
+use rustnet::layers::{BatchNorm2d, Conv2d, Layer, Linear};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures")
@@ -55,4 +55,15 @@ fn batchnorm2d_matches_pytorch() {
     };
     let y = bn.forward(w.tensor("bn.input"));
     assert!(y.max_abs_diff(w.tensor("bn.output")) < 1e-5);
+}
+
+#[test]
+fn linear_matches_pytorch() {
+    let w = Weights::load(&fixtures().join("golden.rustnet"));
+    let lin = Linear {
+        weight: w.get("linear.weight", &[5, 10]),
+        bias: w.get("linear.bias", &[5]),
+    };
+    let y = lin.forward(w.tensor("linear.input"));
+    assert!(y.max_abs_diff(w.tensor("linear.output")) < 1e-5);
 }

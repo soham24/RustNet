@@ -1,8 +1,10 @@
 mod batchnorm;
 mod conv;
+mod linear;
 
 pub use batchnorm::BatchNorm2d;
 pub use conv::Conv2d;
+pub use linear::{GlobalAvgPool, Linear};
 
 use crate::tensor::Tensor;
 
