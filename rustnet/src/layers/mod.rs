@@ -25,6 +25,28 @@ impl Layer for ReLU6 {
     }
 }
 
+/// Runs layers in order, feeding each output to the next.
+pub struct Sequential {
+    pub layers: Vec<Box<dyn Layer>>,
+}
+
+impl Sequential {
+    /// Run only the first `count` layers (for checkpoint comparisons).
+    pub fn forward_prefix(&self, x: &Tensor, count: usize) -> Tensor {
+        let mut y = x.clone();
+        for layer in self.layers.iter().take(count) {
+            y = layer.forward(&y);
+        }
+        y
+    }
+}
+
+impl Layer for Sequential {
+    fn forward(&self, x: &Tensor) -> Tensor {
+        self.forward_prefix(x, self.layers.len())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -33,5 +55,13 @@ mod tests {
     fn relu6_clamps() {
         let x = Tensor::new(vec![-1.0, 3.0, 7.0], vec![3]);
         assert_eq!(ReLU6.forward(&x).data, vec![0.0, 3.0, 6.0]);
+    }
+
+    #[test]
+    fn sequential_chains_and_prefixes() {
+        let seq = Sequential { layers: vec![Box::new(ReLU6), Box::new(ReLU6)] };
+        let x = Tensor::new(vec![-2.0, 8.0], vec![2]);
+        assert_eq!(seq.forward(&x).data, vec![0.0, 6.0]);
+        assert_eq!(seq.forward_prefix(&x, 0).data, vec![-2.0, 8.0]);
     }
 }
