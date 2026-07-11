@@ -1,16 +1,16 @@
-# Part 1 — The Idea: Why Build a Neural Net Framework From Scratch?
+# Part 1: The Idea: Why Build a Neural Net Framework From Scratch?
 
 *RustNet series, part 1 of 10. [Series index](README.md).*
 
 ## The itch
 
-Every deep-learning tutorial starts the same way: `import torch`. Ten lines
-later you have a working image classifier, and you understand *nothing* about
-what just happened. The framework did the convolutions, the framework loaded
-the weights, the framework normalized the image. You configured; it computed.
+Most deep-learning tutorials start with `import torch`. About ten lines later,
+you have a working image classifier. That's useful, but it can be hard to see
+what actually happened. The framework handled the convolutions, loaded the
+weights, and normalized the image for you.
 
-I wanted to flip that. The goal of this project: **build a neural network
-inference framework from scratch — every multiplication hand-written — and
+So I wanted to flip that around. The goal of this project is to **build a neural network
+inference framework from scratch, every multiplication hand-written, and
 prove it works by loading real pretrained MobileNetV2 weights and correctly
 classifying a photograph.**
 
@@ -31,7 +31,7 @@ weights only produce the right answer if your math is **bit-for-bit
 semantically identical** to the framework that trained them. Every detail
 matters: the memory layout of a weight tensor, the epsilon inside batch
 normalization, whether your resize rounds or truncates. There is no partial
-credit — the dog is either a Samoyed or it isn't.
+credit. The dog is either a Samoyed or it isn't.
 
 ## The decisions, and why
 
@@ -39,7 +39,7 @@ Before writing code I pinned down five decisions:
 
 **Language: Rust.** Fast enough to run a real CNN on a CPU without vector
 libraries, strict enough that the compiler catches whole categories of
-indexing mistakes, and — honestly — the folder was already named `RustNet`.
+indexing mistakes. Honestly, the folder was already named `RustNet`.
 
 **Goal: learning exercise, not a product.** This shaped everything
 downstream: naive readable loops instead of SIMD, panics instead of a
@@ -54,14 +54,14 @@ compute for no new concepts; MobileNetV3 adds squeeze-excite and hard-swish
 for little pedagogical gain.
 
 **Weights: a one-time Python export script.** The official weight files come
-as pickled PyTorch checkpoints — parsing Python's pickle format in Rust is a
+as pickled PyTorch checkpoints, parsing Python's pickle format in Rust is a
 project in itself and teaches nothing about neural nets. So one small Python
 script converts the weights into a dead-simple binary format I designed
 (part 3), and the Rust side stays 100 % from scratch.
 
 **Dependencies: three, and none of them do math.** `image` (decoding JPEGs is
 also not a neural-net lesson), `serde`/`serde_json` (parsing the weight-file
-header). Everything numerical — every dot product, every convolution — is
+header). Everything numerical, every dot product, every convolution, is
 hand-written.
 
 ## Defining "it works"
@@ -88,12 +88,12 @@ Two components, one contract between them:
 ```
 export/  (Python, run once)          rustnet/  (Rust, the actual project)
 ┌──────────────────────────┐         ┌────────────────────────────────┐
-│ torchvision MobileNetV2  │         │ tensor.rs   — Tensor type      │
-│  → weights → .rustnet    │ ──────▶ │ loader.rs   — parse .rustnet   │
-│  → reference activations │         │ layers/     — conv, bn, ...    │
-│  → golden test fixtures  │         │ model.rs    — MobileNetV2      │
-└──────────────────────────┘         │ imagenet.rs — preprocessing    │
-                                     │ main.rs     — classify CLI     │
+│ torchvision MobileNetV2  │         │ tensor.rs  , Tensor type      │
+│  → weights → .rustnet    │ ──────▶ │ loader.rs  , parse .rustnet   │
+│  → reference activations │         │ layers/    , conv, bn, ...    │
+│  → golden test fixtures  │         │ model.rs   , MobileNetV2      │
+└──────────────────────────┘         │ imagenet.rs, preprocessing    │
+                                     │ main.rs    , classify CLI     │
                                      └────────────────────────────────┘
 ```
 
@@ -103,11 +103,11 @@ reference outputs are the test oracle at every level: per-layer golden
 fixtures, whole-model checkpoints, and the final classified label.
 
 I also made one process decision that paid off more than any technical one:
-**test-driven development, strictly, for every layer** — write the test with
+**test-driven development, strictly, for every layer**. Write the test with
 hand-computed expected values first, watch it fail, then implement. When
 you're writing math code, tests aren't bureaucracy; they're the only way to
 know the math is right. More on how that played out in part 10.
 
 Next up: the single data structure the whole framework rests on.
 
-*Next: [Part 2 — Tensors](part-02-tensors.md)*
+*Next: [Part 2, Tensors](part-02-tensors.md)*
