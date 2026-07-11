@@ -1,11 +1,12 @@
-# Part 3 — Stealing Brains: Exporting Pretrained Weights From PyTorch
+# Part 3: Stealing Brains: Exporting Pretrained Weights From PyTorch
 
 *RustNet series, part 3 of 10. [Series index](README.md).*
 
 ## What "pretrained weights" physically are
 
-When people say "download a pretrained model," what actually arrives is a
-**state dict**: a flat dictionary mapping names to tensors.
+Before we export anything, let's make "pretrained weights" less mysterious.
+When you download a pretrained model, what actually arrives is a **state
+dict**. This is just a flat dictionary that maps names to tensors.
 
 ```python
 model = mobilenet_v2(weights=MobileNet_V2_Weights.IMAGENET1K_V1)
@@ -22,14 +23,14 @@ model.state_dict()
 ```
 
 The names encode the module tree (`features.0.0` = first submodule of the
-first feature block), and 262 of these entries — about 3.5 million floats,
-14 MB — are the entire "intelligence" of MobileNetV2. There is no code in a
+first feature block), and 262 of these entries, about 3.5 million floats,
+14 MB, are the entire "intelligence" of MobileNetV2. There is no code in a
 checkpoint, no graph, no magic. Just named arrays. The architecture lives in
 the code that consumes them, which will be *my* code.
 
 ## Designing a file format (it's easier than you think)
 
-PyTorch checkpoints are Python pickles — a serialization format so tied to
+PyTorch checkpoints are Python pickles, a serialization format so tied to
 Python semantics that parsing it in Rust is its own project. Instead, one
 throwaway Python script converts the state dict into a format I can parse in
 ~50 lines of Rust. I called it `.rustnet`, and it's three sections:
@@ -40,7 +41,7 @@ throwaway Python script converts the state dict into a format I can parse in
 [ rest    ]  all tensor data, concatenated raw little-endian f32
 ```
 
-If this looks like the `safetensors` format — yes, deliberately. The
+If this looks like the `safetensors` format, yes, deliberately. The
 JSON-header-plus-raw-blob design is the sweet spot: the header is trivially
 parseable with any JSON library, and the payload needs zero parsing at all,
 just slicing. The writer is 20 lines of Python:
@@ -63,7 +64,7 @@ Two details that would otherwise bite later: `ascontiguousarray` (PyTorch
 tensors can be non-contiguous views; raw bytes of a view are garbage) and
 `"<f4"` (force little-endian f32 regardless of platform).
 
-One filter: I drop every `num_batches_tracked` entry — a training-time
+One filter: I drop every `num_batches_tracked` entry, a training-time
 counter batch norm keeps that means nothing at inference. 262 tensors remain.
 
 ## The masterstroke: export the answers, not just the weights
@@ -71,9 +72,9 @@ counter batch norm keeps that means nothing at inference. 262 tensors remain.
 Here's the part I'd recommend to anyone doing a project like this. The
 script exports **three kinds of files**, not one:
 
-**1. The weights** — `weights/mobilenetv2.rustnet`, 14,178,179 bytes.
+**1. The weights**, `weights/mobilenetv2.rustnet`, 14,178,179 bytes.
 
-**2. Golden per-layer fixtures** — tiny random-input/expected-output pairs
+**2. Golden per-layer fixtures**, tiny random-input/expected-output pairs
 for each operation, generated with a fixed seed:
 
 ```python
@@ -84,7 +85,7 @@ save: conv.input, conv.weight, conv.bias, conv.output   # ← PyTorch's answer
 ```
 
 When I later write `Conv2d` in Rust, I don't have to wonder whether it
-matches PyTorch — I feed it `conv.input` and `conv.weight` and demand my
+matches PyTorch, I feed it `conv.input` and `conv.weight` and demand my
 output equals `conv.output` within 1e-5. Same for depthwise conv, batch
 norm, and the linear layer. 17 small tensors, 4,648 bytes, committed to git.
 
@@ -103,7 +104,7 @@ logits = model.classifier(y.mean(dim=(2, 3)))
 ```
 
 That's the `git bisect` oracle from part 1: the exact preprocessed input
-tensor, the activations after blocks 0/3/7/18, and the final logits — 2.8 MB
+tensor, the activations after blocks 0/3/7/18, and the final logits, 2.8 MB
 of "here is precisely what a correct implementation produces at each stage."
 It also writes `expected_top1.txt` containing the answer to the whole
 project: `Samoyed`.
@@ -122,4 +123,4 @@ committed, because tests must run on a fresh clone.
 
 The brains are extracted. Now Rust has to read them.
 
-*Next: [Part 4 — The Loader](part-04-the-loader.md)*
+*Next: [Part 4, The Loader](part-04-the-loader.md)*
