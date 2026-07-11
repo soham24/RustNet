@@ -1,9 +1,9 @@
-# RustNet: A Neural Network Framework From Scratch — Blog Series
+# RustNet: A Neural Network Framework From Scratch: Blog Series
 
-How I built a tiny deep-learning inference framework in Rust with zero ML
-dependencies, loaded real pretrained MobileNetV2 weights into it, and got it
-to classify a photo of a dog — matching PyTorch's output to the third decimal
-place.
+In this series, we're going to build a tiny deep-learning inference framework
+in Rust with zero ML dependencies. Then we'll load real pretrained
+MobileNetV2 weights, classify a photo of a dog, and match PyTorch's output to
+the third decimal place.
 
 | Part | Title |
 |------|-------|
