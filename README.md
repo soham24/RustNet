@@ -1,3 +1,5 @@
+![RustNet: Fast Neural Networks in Rust](docs/assets/rustnet.png)
+
 # RustNet 🦀🧠
 
 A minimal neural-network **inference framework written from scratch in Rust** —
