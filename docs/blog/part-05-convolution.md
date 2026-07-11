@@ -1,16 +1,18 @@
-# Part 5 — Convolution From Scratch: Stride, Padding, and Groups
+# Part 5: Convolution From Scratch: Stride, Padding, and Groups
 
 *RustNet series, part 5 of 10. [Series index](README.md).*
 
 ## The idea, without the mystique
 
-A convolution slides a small window of learned weights (a *kernel*, say 3×3)
+Let's break convolution down before looking at the loops. A convolution slides
+a small window of learned weights (a *kernel*, say 3×3)
 across an image. At each position it multiplies the window's weights against
 the pixels underneath, sums everything up, and writes one output number.
-That's it — a dot product on a sliding window. Stack many kernels and you get
+That's it. It is a dot product on a sliding window. Stack many kernels and you get
 many output channels, each one a different learned "detector."
 
-The signature of my implementation, and the meaning of every knob:
+Here is the implementation's public shape. We'll go through what each setting
+does right after the code:
 
 ```rust
 pub struct Conv2d {
@@ -23,12 +25,12 @@ pub struct Conv2d {
 ```
 
 - **Stride** makes the window jump: stride 2 halves the output resolution.
-  MobileNetV2 shrinks 224×224 down to 7×7 purely with strided convs — there
+  MobileNetV2 shrinks 224×224 down to 7×7 purely with strided convs. There
   is not a single pooling layer in the feature extractor.
 - **Padding** adds a ring of zeros so a 3×3 kernel doesn't shrink the image
   by a pixel per side. The output size formula, which the code must honor
   exactly: `out = (in + 2·padding − kernel) / stride + 1`.
-- **Groups** is the one that makes MobileNet *mobile* — more below.
+- **Groups** is the one that makes MobileNet *mobile*, more below.
 
 ## The whole thing is seven nested loops
 
@@ -61,7 +63,7 @@ Two subtleties worth pointing at:
 
 **Padding without materializing zeros.** Instead of building a padded copy of
 the input, the loop computes coordinates in "padded space" and simply *skips*
-positions that land in the zero ring — a zero contributes nothing to a sum.
+positions that land in the zero ring, a zero contributes nothing to a sum.
 The guard `iy < padding || iy - padding >= h` is carefully ordered:
 `usize` is unsigned, so `iy - padding` would underflow if checked first.
 Rust's short-circuit `||` makes the check safe.
@@ -72,7 +74,7 @@ only sees slice *i* of the inputs. The routing is two lines:
 `g = oc / out_cpg` and `xc = g * in_cpg + ic`. The payoff case is
 **depthwise convolution**: set `groups = in_channels` and every input channel
 gets its own private 3×3 filter. A regular 3×3 conv on 192 channels costs
-192×192×9 multiplies per pixel; depthwise costs 192×9 — **192× cheaper**.
+192×192×9 multiplies per pixel; depthwise costs 192×9, **192× cheaper**.
 MobileNet's entire thesis is "do the spatial filtering depthwise, then mix
 channels with cheap 1×1 convs," and it all falls out of this one `groups`
 parameter.
@@ -103,15 +105,15 @@ assert!(y.max_abs_diff(w.tensor("conv.output")) < 1e-5);
 ```
 
 Hand tests prove *my math is what I think it is*; golden tests prove *my
-math is what PyTorch's is*. You need both — the first localizes bugs, the
+math is what PyTorch's is*. You need both, the first localizes bugs, the
 second catches convention mismatches (weight layout! index order!) that
 hand-picked symmetric examples can silently miss.
 
 The review pass added the now-standard hardening: assert the bias length
-matches `out_c`, assert `out_c` divides evenly by `groups` — each with a
+matches `out_c`, assert `out_c` divides evenly by `groups`, each with a
 `Conv2d:`-labeled message and a `#[should_panic]` test.
 
 Six unit tests + two golden tests green. The hardest 80 lines of the project
-were done — everything after this is arithmetic with better PR.
+were done. Everything after this is arithmetic with better PR.
 
-*Next: [Part 6 — BatchNorm, ReLU6, Linear, Pooling](part-06-supporting-layers.md)*
+*Next: [Part 6, BatchNorm, ReLU6, Linear, Pooling](part-06-supporting-layers.md)*
