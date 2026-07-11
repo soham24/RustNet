@@ -13,6 +13,11 @@ impl Layer for InvertedResidual {
     fn forward(&self, x: &Tensor) -> Tensor {
         let mut y = self.conv.forward(x);
         if self.use_res {
+            assert_eq!(
+                y.shape, x.shape,
+                "InvertedResidual: residual add shape mismatch (block output {:?} vs input {:?})",
+                y.shape, x.shape
+            );
             for (o, i) in y.data.iter_mut().zip(x.data.iter()) {
                 *o += *i;
             }
@@ -182,5 +187,16 @@ mod tests {
         };
         let x = Tensor::new(vec![-1.0, 2.0], vec![1, 1, 1, 2]);
         assert_eq!(block.forward(&x).data, vec![0.0, 2.0]);
+    }
+
+    #[test]
+    #[should_panic(expected = "InvertedResidual")]
+    fn inverted_residual_panics_on_residual_shape_mismatch() {
+        // GlobalAvgPool changes the shape [1,1,1,2] -> [1,1], so the residual add must panic.
+        let block = InvertedResidual {
+            conv: Sequential { layers: vec![Box::new(crate::layers::GlobalAvgPool)] },
+            use_res: true,
+        };
+        block.forward(&Tensor::new(vec![1.0, 2.0], vec![1, 1, 1, 2]));
     }
 }
