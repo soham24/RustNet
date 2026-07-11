@@ -1,11 +1,12 @@
-# Part 4 — The Loader: Parsing a Binary Weight File in Rust
+# Part 4: The Loader: Parsing a Binary Weight File in Rust
 
 *RustNet series, part 4 of 10. [Series index](README.md).*
 
 ## Fifty lines to read a brain
 
-The `.rustnet` format from part 3 was designed to be trivial to parse, and
-it is. The whole loader fits in one small file:
+Now that we have a `.rustnet` file, we need to read it from Rust. I designed
+the format in part 3 to be easy to parse, so the whole loader fits in one
+small file:
 
 ```rust
 pub struct Weights {
@@ -36,7 +37,7 @@ even runs.
 
 ## The API decision that shaped the whole builder
 
-The interesting design choice isn't the parsing — it's the *accessor*:
+The interesting design choice isn't the parsing, it's the *accessor*:
 
 ```rust
 /// Fetch a tensor by name, asserting its shape.
@@ -51,13 +52,13 @@ pub fn get(&self, name: &str, shape: &[usize]) -> Tensor {
 Callers must state the shape they *expect*. This turns weight loading into a
 262-point integrity check of my future MobileNetV2 builder: if I
 mis-calculate any block's channel count, stride bookkeeping, or naming
-prefix, the model fails to *construct* — with a message naming the exact
-tensor — rather than running with wrong weights and producing subtly bad
+prefix, the model fails to *construct*, with a message naming the exact
+tensor, rather than running with wrong weights and producing subtly bad
 probabilities. In part 7, this one assert catches architecture bugs before a
 single multiplication happens.
 
 (Yes, `get` clones. Model construction copies 14 MB once. For an inference
-tool that then does billions of multiply-adds, this is nothing — and it kept
+tool that then does billions of multiply-adds, this is nothing, and it kept
 lifetimes out of the API.)
 
 ## Testing a binary parser without binary files
@@ -79,7 +80,7 @@ fn tiny_file() -> Vec<u8> {
 ```
 
 Then one integration test opens the *real* `fixtures/golden.rustnet` from
-part 3 and checks known shapes — proving the Python writer and the Rust
+part 3 and checks known shapes, proving the Python writer and the Rust
 reader actually agree on the format, not just that each is self-consistent.
 
 ## The code review that made it honest
@@ -92,8 +93,8 @@ untrusted values straight from the file:
 let raw = &data[meta.offset..meta.offset + meta.nbytes];   // 😬
 ```
 
-Feed it a corrupt file — a `header_len` bigger than the file, an `offset`
-past the data section — and it panics with Rust's generic
+Feed it a corrupt file, a `header_len` bigger than the file, an `offset`
+past the data section, and it panics with Rust's generic
 `range end index 999 out of range for slice of length 28`. Memory-safe, yes
 (this is Rust's whole pitch: the worst case is a clean panic, not a buffer
 overread). But it violates my own spec, which promised errors that *name the
@@ -118,4 +119,4 @@ were future-me at 1 a.m.
 Loader done: 262 named tensors in a `HashMap`, every byte accounted for.
 Time for the main event.
 
-*Next: [Part 5 — Convolution From Scratch](part-05-convolution.md)*
+*Next: [Part 5, Convolution From Scratch](part-05-convolution.md)*
