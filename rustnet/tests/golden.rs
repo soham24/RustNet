@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use rustnet::loader::Weights;
 use rustnet::layers::{BatchNorm2d, Conv2d, Layer, Linear};
+use rustnet::imagenet::preprocess;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures")
@@ -66,4 +67,16 @@ fn linear_matches_pytorch() {
     };
     let y = lin.forward(w.tensor("linear.input"));
     assert!(y.max_abs_diff(w.tensor("linear.output")) < 1e-5);
+}
+
+#[test]
+fn preprocess_close_to_pytorch_reference() {
+    // PIL bilinear != image-crate Triangle exactly; require closeness on average only.
+    let img = image::open(fixtures().join("dog.jpg")).expect("fixtures/dog.jpg missing");
+    let t = preprocess(&img);
+    let r = Weights::load(&fixtures().join("dog_reference.rustnet"));
+    let reference = r.tensor("input");
+    assert_eq!(t.shape, reference.shape);
+    let mad = t.mean_abs_diff(reference);
+    assert!(mad < 0.1, "mean abs diff vs PyTorch preprocessing: {mad}");
 }
