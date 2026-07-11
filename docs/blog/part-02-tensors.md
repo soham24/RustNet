@@ -1,15 +1,15 @@
-# Part 2 — Tensors: The One Data Structure Everything Else Is Built On
+# Part 2: Tensors: The One Data Structure Everything Else Is Built On
 
 *RustNet series, part 2 of 10. [Series index](README.md).*
 
 ## What a tensor actually is
 
-Strip away the mystique: a tensor is a flat array of numbers plus a shape
-that tells you how to interpret it. That's it. A 224×224 RGB image is
+Let's start with the simplest definition. A tensor is a flat array of numbers
+plus a shape that tells you how to interpret it. That's really all it is. A 224×224 RGB image is
 150,528 floats. A convolution filter bank is a flat array too. "Multi-
 dimensional" is a fiction we maintain with index arithmetic.
 
-So RustNet's core type is honest about that:
+With that in mind, RustNet's core type is pretty straightforward:
 
 ```rust
 /// Dense f32 tensor, row-major (last coordinate varies fastest). NCHW by convention.
@@ -33,7 +33,7 @@ produces garbage that *looks* plausible:
 **NCHW layout.** Image tensors are shaped `[batch, channels, height, width]`.
 A batch of one RGB 224×224 image is `[1, 3, 224, 224]`. PyTorch uses NCHW;
 TensorFlow historically used NHWC. Since my weights come from PyTorch, NCHW
-it is — the weight tensors are laid out assuming it.
+it is, the weight tensors are laid out assuming it.
 
 **Row-major ordering** (a.k.a. C order): the *last* index varies fastest in
 memory. For shape `[2, 3]`, the flat layout is
@@ -50,7 +50,7 @@ fn index(&self, coords: &[usize]) -> usize {
 }
 ```
 
-That `idx = idx * s + c` line is Horner's method applied to array indexing —
+That `idx = idx * s + c` line is Horner's method applied to array indexing,
 the same trick as evaluating a polynomial. It's the single most load-bearing
 line in the framework: every `get` and `set` in every layer routes through it.
 
@@ -98,7 +98,7 @@ A confession that belongs in a from-scratch story: when the first
 
 Installing Rust on Windows turned out to have its own decision tree. Rustup's
 default toolchain (`x86_64-pc-windows-msvc`) requires Microsoft's C++ build
-tools — a multi-gigabyte Visual Studio component I didn't have. The
+tools, a multi-gigabyte Visual Studio component I didn't have. The
 alternative GNU toolchain (`x86_64-pc-windows-gnu`) ships with a bundled
 MinGW linker and is fully self-contained:
 
@@ -107,7 +107,7 @@ rustup-init.exe -y --default-host x86_64-pc-windows-gnu --profile minimal
 ```
 
 Sixty seconds later: `rustc 1.96.1`, and all seven tensor tests green. (That
-GNU-toolchain choice will come back to haunt me in part 8 — Windows Defender
+GNU-toolchain choice will come back to haunt me in part 8, Windows Defender
 has *opinions* about freshly linked MinGW executables.)
 
 ## Where we are
@@ -117,7 +117,7 @@ diff helpers, all bounds-checked, all tested. It looks almost too simple.
 It's supposed to. Complexity budget is a real thing, and I'm about to spend
 all of it on convolution.
 
-But first — a network is nothing without its weights, and ours are locked
+But first, a network is nothing without its weights, and ours are locked
 inside a PyTorch checkpoint.
 
-*Next: [Part 3 — Exporting Pretrained Weights From PyTorch](part-03-exporting-weights.md)*
+*Next: [Part 3, Exporting Pretrained Weights From PyTorch](part-03-exporting-weights.md)*
